@@ -7,13 +7,11 @@ Con Node 22.14 y npm, ejecutar `npm ci` y `npm run dev`. Sin variables de Supaba
 
 `npm test` ejecuta pruebas de la migración en PGlite con Auth simulado, compila y prueba la demo en Chrome a 375 px. Requiere Chrome instalado y una configuración de prueba sin credenciales de producción.
 
-## Activar la cuponera privada
 
-1. En un proyecto nuevo de Supabase ejecutar supabase/migrations/001_wish.sql una vez en SQL Editor.
-2. Crear dos usuarios confirmados en Authentication con correos y contraseñas diferentes. Desactivar el registro público. Copiar sus UUID.
-3. En SQL Editor pegar supabase/personal.sql y reemplazar los dos marcadores de UUID en el editor antes de ejecutarlo. Crea una cuponera con seis ejemplos. Los cambios locales de demo no se transfieren.
-4. Configurar las dos variables de .env.example en .env.local para probar y en el proyecto Vercel para producción. Usar solo la clave publicable. La clave de servicio nunca debe ir al frontend.
-5. Desplegar como Vite con npm run build y directorio dist. Verificar con ambas cuentas en navegadores separados. En Gestionar personalizar la dedicatoria, probar un ticket de prueba y desactivarlo. Los cambios del otro usuario aparecen al actualizar con la flecha circular.
-6. Desde el dominio definitivo abrir Gestionar → QR e imprimir. Probar primero con la cámara del teléfono. Comunicar el acceso de la cuenta destinataria por separado.
+## Acceso privado
 
-La versión inicial usa una sola cuponera para dos cuentas. Las fechas siguen America/Santiago. Los recuerdos son notas compartidas editables por ambos. La demo guarda en localStorage. La versión alojada requiere Supabase y valida los permisos en la función wish.
+Aplicar las migraciones de supabase/migrations en orden. La tabla privada admite una sola cuponera. Para acceso por PIN se necesita una cuenta de administrador en Auth y una fila en wish_private.book con creator igual a su UUID y recipient nulo. El archivo personal.sql contiene ejemplos para dos cuentas, sustituir el segundo UUID entre comillas por NULL para usar solo PIN.
+
+En producción configurar las variables de .env.example en Vercel. La aplicación usa el botón Administrar en la pantalla del PIN. En Gestionar → Cambiar PIN, introducir seis dígitos y confirmar. Compartir el código por separado del QR. El último ingreso de invitado reemplaza la sesión anterior. La sesión dura 30 días como máximo. El quinto error consecutivo bloquea el ingreso por 15 minutos. Cambiar el código revoca la sesión y reinicia el límite. La demo local omite la autenticación.
+
+Las fechas usan America/Santiago. El álbum admite notas compartidas. No guardar credenciales ni información privada en el repositorio.

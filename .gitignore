@@ -161,3 +161,5 @@ vite.config.ts.timestamp-*
 .vercel/
 supabase/.temp/
 supabase/.branches/
+
+/Activar.ps1

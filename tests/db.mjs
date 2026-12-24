@@ -1,17 +1,26 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const db = new PGlite();
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+const db = new PGlite({ extensions: { pgcrypto } });
+await db.exec(
+  "create schema extensions;create extension pgcrypto with schema extensions",
+);
 const id = (i) => "00000000-0000-4000-8000-00000000000" + i;
 await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql as $$select current_setting('app.actor')::uuid$$;
 insert into auth.users values ('${id(1)}'),('${id(2)}');`);
 await db.exec(readFileSync("supabase/migrations/001_wish.sql", "utf8"));
 await db.exec(
-  readFileSync("supabase/personal.sql","utf8").replace("UUID_CREADOR",id(1)).replace("UUID_DESTINATARIO",id(2))
+  readFileSync("supabase/personal.sql", "utf8")
+    .replace("UUID_CREADOR", id(1))
+    .replace("UUID_DESTINATARIO", id(2)),
+);
+await db.exec(
+  readFileSync("supabase/migrations/20261224170114_gift_pin.sql", "utf8"),
 );
 await db.exec("set role authenticated");
-assert.equal((await call(2,"read")).tickets.length,6);
+assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
   await db.exec(`set app.actor='${id(actor)}'`);
   return (
@@ -47,5 +56,47 @@ assert.equal(
   (await call(2, "memory", { id: c.id, memory: "Gracias" })).claims[0].memory,
   "Gracias",
 );
-await db.close();
+
 console.log("PostgreSQL OK");
+
+const pin = async (code) => db.query("select public.set_gift_pin($1)", [code]);
+const open = async (code) =>
+  (await db.query("select public.open_gift($1) as result", [code])).rows[0]
+    .result;
+const guest = async (token, op = "read", payload = {}) =>
+  (
+    await db.query("select public.guest_wish($1,$2,$3) as result", [
+      token,
+      op,
+      JSON.stringify(payload),
+    ])
+  ).rows[0].result;
+await assert.rejects(pin("012345"), /denegado/);
+await call(1, "read");
+await assert.rejects(pin("123"), /seis/);
+await pin("012345");
+await db.exec("reset role; set role anon");
+for (let i = 0; i < 5; i++)
+  assert.equal((await open("222222")).error, i === 4 ? "blocked" : "invalid");
+assert.equal((await open("012345")).error, "blocked");
+await db.exec(
+  "reset role; update wish_private.access set blocked_until=now()-interval '1 second';set role anon",
+);
+const { token } = await open("012345");
+assert.ok(token);
+assert.equal((await guest(token)).admin, false);
+await assert.rejects(guest(token, "save", t), /denegado/);
+const ticket = (await guest(token)).tickets[1];
+assert.equal(
+  (await guest(token, "redeem", { id: ticket.id })).claims[0].idTicket,
+  ticket.id,
+);
+await db.exec("reset role;set role authenticated");
+await pin("111222");
+assert.equal((await guest(token)).error, "expired");
+const next = await open("111222");
+assert.ok(next.token);
+await guest(next.token, "logout");
+assert.equal((await guest(next.token)).error, "expired");
+await db.close();
+console.log("PIN OK");

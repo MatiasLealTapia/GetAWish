@@ -64,7 +64,10 @@ function Sheet({
     </dialog>
   );
 }
+import { Pin } from "./Pin";
 function App() {
+  const [login, setLogin] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [book, B] = useState<Book>(),
     [page, P] = useState("Tickets"),
     [cat, C] = useState("Todas"),
@@ -97,14 +100,14 @@ function App() {
     }
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((_, session) => {
-      A(!!session);
-      if (!session) B(undefined);
+      A(!!session || !!localStorage.getItem("wish-session"));
+      if (!session && !localStorage.getItem("wish-session")) B(undefined);
     });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    if (auth && !demo) void run();
-  }, [auth]);
+    if (auth && !demo && !book && !busy && !error) void run();
+  }, [auth, busy, error, book]);
   const close = () => {
     M("");
     E("");
@@ -134,7 +137,21 @@ function App() {
           </button>
         )}
         {db && auth && (
-          <button title="Salir" onClick={() => db?.auth.signOut()}>
+          <button
+            title="Salir"
+            onClick={async () => {
+              const token = localStorage.getItem("wish-session");
+              if (token) {
+                await db?.rpc("guest_wish", {
+                  token,
+                  op: "logout",
+                  payload: {},
+                });
+                localStorage.removeItem("wish-session");
+              } else await db?.auth.signOut();
+              location.reload();
+            }}
+          >
             <LogOut size={19} />
           </button>
         )}
@@ -150,16 +167,20 @@ function App() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <div className="envelope">
-              <i />
-              <Heart fill="currentColor" />
-            </div>
-            <small>UNA SORPRESA PARA TI</small>
-            <h1>
-              Te tengo
-              <br />
-              <em>un regalo</em>
-            </h1>
+            {(!opened || auth) && (
+              <>
+                <div className="envelope">
+                  <i />
+                  <Heart fill="currentColor" />
+                </div>
+                <small>UNA SORPRESA PARA TI</small>
+                <h1>
+                  Te tengo
+                  <br />
+                  <em>un regalo</em>
+                </h1>
+              </>
+            )}
             {!opened ? (
               <button
                 className="primary"
@@ -172,6 +193,17 @@ function App() {
               </button>
             ) : !db && !demo ? (
               <p>Falta configurar Supabase para activar la cuponera.</p>
+            ) : !auth && !login ? (
+              <>
+                <h2>Tu regalo te espera</h2>
+                <Pin done={() => A(true)} />
+                <button
+                  className="mt-5 text-sm underline"
+                  onClick={() => setLogin(true)}
+                >
+                  Administrar
+                </button>
+              </>
             ) : !auth ? (
               <form
                 onSubmit={async (e) => {
@@ -183,6 +215,7 @@ function App() {
                       email: String(f.get("email")),
                       password: String(f.get("password")),
                     });
+                    if (!r.error) A(true);
                     E(r.error ? "Revisa tu correo y contraseña." : "");
                   } finally {
                     W(false);
@@ -214,6 +247,17 @@ function App() {
             ) : (
               <button className="primary" disabled={busy} onClick={() => run()}>
                 {busy ? "Abriendo…" : "Reintentar"}
+              </button>
+            )}
+            {login && !auth && (
+              <button
+                className="mt-4"
+                onClick={() => {
+                  setLogin(false);
+                  E("");
+                }}
+              >
+                Volver al PIN
               </button>
             )}
             {msg}
@@ -259,6 +303,18 @@ function App() {
             <button className="pill" onClick={() => M("letter")}>
               <Mail /> Dedicatoria
             </button>
+            {!demo && (
+              <button
+                className="pill"
+                onClick={() => {
+                  setSaved(false);
+                  M("pin");
+                }}
+              >
+                Cambiar PIN
+              </button>
+            )}
+            {saved && <span role="status">PIN guardado</span>}
             <button className="pill" onClick={() => M("qr")}>
               QR
             </button>
@@ -553,6 +609,15 @@ function App() {
               </button>
             </form>
           )}
+          {modal === "pin" && (
+            <Pin
+              edit
+              done={() => {
+                close();
+                setSaved(true);
+              }}
+            />
+          )}
           {modal === "qr" && (
             <>
               <h2>Acceso a GetAWish</h2>
@@ -570,7 +635,7 @@ function App() {
                     value={location.origin}
                   />
                   <p>
-                    El QR abre la aplicación. Cada persona entra con su cuenta.
+                    El QR abre la aplicación. El PIN se comparte por separado.
                   </p>
                   <button className="primary" onClick={() => window.print()}>
                     Imprimir QR

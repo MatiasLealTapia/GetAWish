@@ -126,7 +126,16 @@ export function local(action: string, p: any): Book {
 export async function request(action = "read", p: any = {}): Promise<Book> {
   if (demo) return local(action, p);
   if (!db) throw Error("Falta configurar Supabase.");
-  const { error, data } = await db.rpc("wish", { op: action, payload: p });
+  const token = localStorage.getItem("wish-session");
+  const payload = { op: action, payload: p };
+  const { error, data } = token
+    ? await db.rpc("guest_wish", { token, ...payload })
+    : await db.rpc("wish", payload);
+  if (data?.error === "expired") {
+    localStorage.removeItem("wish-session");
+    location.reload();
+    throw Error("Sesión vencida");
+  }
   if (error) throw Error(error.message);
   return data;
 }

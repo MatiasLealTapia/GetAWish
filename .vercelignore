@@ -5,3 +5,6 @@ tests/
 dist/
 node_modules/
 README.md
+
+Activar.ps1
+GetAWish-QR.*
