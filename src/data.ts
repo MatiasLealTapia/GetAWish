@@ -90,6 +90,12 @@ export function local(action: string, p: any): Book {
   const b: Book = JSON.parse(
     localStorage.getItem("wish-v1") || JSON.stringify(initial),
   );
+  const result = simulate(b, action, p);
+  localStorage.setItem("wish-v1", JSON.stringify(result));
+  return result;
+}
+export function simulate(source: Book, action: string, p: any): Book {
+  const b = structuredClone(source);
   if (action === "profile") {
     b.name = p.name;
     b.letter = p.letter;
@@ -120,13 +126,16 @@ export function local(action: string, p: any): Book {
   const c = b.claims.find((c) => c.id === p.id);
   if (c && action === "status") c.status = p.status;
   if (c && action === "memory") c.memory = p.memory;
-  localStorage.setItem("wish-v1", JSON.stringify(b));
+
   return b;
 }
 export async function request(action = "read", p: any = {}): Promise<Book> {
   if (demo) return local(action, p);
   if (!db) throw Error("Falta configurar Supabase.");
-  const token = localStorage.getItem("wish-session");
+  const token =
+    location.pathname === "/admin"
+      ? null
+      : localStorage.getItem("wish-session");
   const payload = { op: action, payload: p };
   const { error, data } = token
     ? await db.rpc("guest_wish", { token, ...payload })

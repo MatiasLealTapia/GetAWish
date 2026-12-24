@@ -19,12 +19,14 @@ import {
   LogOut,
   RefreshCw,
   Check,
+  Eye,
   Star,
 } from "lucide-react";
 import { GiftQR } from "./GiftQR";
 import {
   db,
   demo,
+  simulate,
   request,
   today,
   remaining,
@@ -65,25 +67,33 @@ function Sheet({
   );
 }
 import { Pin } from "./Pin";
-function App() {
-  const [login, setLogin] = useState(false);
+const login = location.pathname === "/admin";
+function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
+  const [preview, setPreview] = useState(false);
+  const [ready, setReady] = useState(demo || !db || !!snapshot);
+
   const [saved, setSaved] = useState("");
-  const [book, B] = useState<Book>(),
+  const [book, B] = useState<Book | undefined>(snapshot),
     [page, P] = useState("Tickets"),
     [cat, C] = useState("Todas"),
     [modal, M] = useState(""),
     [selected, S] = useState(blank),
     [busy, W] = useState(false),
     [error, E] = useState(""),
-    [auth, A] = useState(demo),
-    [opened, O] = useState(sessionStorage.getItem("open") === "yes"),
+    [auth, A] = useState(demo || !!snapshot),
+    [opened, O] = useState(
+      !!snapshot || login || sessionStorage.getItem("open") === "yes",
+    ),
     [success, H] = useState("");
   async function run(action = "read", payload = {}, after?: () => void) {
     if (busy) return;
     W(true);
     E("");
     try {
-      const result = await request(action, payload);
+      const result = snapshot
+        ? simulate(book!, action, payload)
+        : await request(action, payload);
+      if (!book && !demo && result.admin) P("Gestionar");
       B(result);
       after?.();
       return result;
@@ -94,6 +104,7 @@ function App() {
     }
   }
   useEffect(() => {
+    if (snapshot) return;
     if (demo) {
       void run();
       return;
@@ -101,8 +112,20 @@ function App() {
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((_, session) => {
       if (!session) setSaved("");
-      A(!!session || !!localStorage.getItem("wish-session"));
-      if (!session && !localStorage.getItem("wish-session")) B(undefined);
+      if (session && !login) {
+        location.replace("/admin");
+        return;
+      }
+      const signed =
+        !!session || (!login && !!localStorage.getItem("wish-session"));
+      setReady(true);
+      A(signed);
+      if (signed) O(true);
+      if (!signed) {
+        B(undefined);
+        setPreview(false);
+        M("");
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -123,7 +146,7 @@ function App() {
       <button
         className="brand"
         onClick={() => {
-          P("Tickets");
+          P(book?.admin && !demo ? "Gestionar" : "Tickets");
           C("Todas");
         }}
       >
@@ -132,16 +155,21 @@ function App() {
       </button>
       <div className="flex items-center gap-4">
         {demo && <small>Demo local</small>}
-        {book && (
+        {!auth && ready && !login && (
+          <a className="text-sm underline underline-offset-4" href="/admin">
+            Administrar
+          </a>
+        )}
+        {book && !snapshot && (
           <button title="Actualizar" onClick={() => run()}>
             <RefreshCw size={18} />
           </button>
         )}
-        {db && auth && (
+        {db && auth && !snapshot && (
           <button
             title="Salir"
             onClick={async () => {
-              const token = localStorage.getItem("wish-session");
+              const token = login ? null : localStorage.getItem("wish-session");
               if (token) {
                 await db?.rpc("guest_wish", {
                   token,
@@ -159,6 +187,32 @@ function App() {
       </div>
     </header>
   );
+  if (!ready || (auth && !demo && !book && !error))
+    return (
+      <main role="status" className="welcome">
+        Cargando…
+      </main>
+    );
+  if (preview && book?.admin)
+    return (
+      <App
+        snapshot={{
+          ...book,
+          admin: false,
+          tickets: book.tickets
+            .filter((t) => t.active)
+            .map((t) =>
+              t.secret || t.unlock > today()
+                ? { ...t, category: "Especial" }
+                : t,
+            ),
+        }}
+        exit={() => {
+          setPreview(false);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   if (!opened || !book)
     return (
       <>
@@ -168,7 +222,7 @@ function App() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            {(!opened || auth) && (
+            {!opened && !login && (
               <>
                 <div className="envelope">
                   <i />
@@ -182,6 +236,7 @@ function App() {
                 </h1>
               </>
             )}
+            {login && !auth && <h2>Administrar regalos</h2>}
             {!opened ? (
               <button
                 className="primary"
@@ -198,12 +253,6 @@ function App() {
               <>
                 <h2>Tu regalo te espera</h2>
                 <Pin done={() => A(true)} />
-                <button
-                  className="mt-5 text-sm underline"
-                  onClick={() => setLogin(true)}
-                >
-                  Administrar
-                </button>
               </>
             ) : !auth ? (
               <form
@@ -224,7 +273,7 @@ function App() {
                 }}
               >
                 <label>
-                  Correo de invitación
+                  Correo de administrador
                   <input
                     required
                     name="email"
@@ -251,15 +300,9 @@ function App() {
               </button>
             )}
             {login && !auth && (
-              <button
-                className="mt-4"
-                onClick={() => {
-                  setLogin(false);
-                  E("");
-                }}
-              >
-                Volver al PIN
-              </button>
+              <a className="inline-block mt-4" href="/">
+                Volver al regalo
+              </a>
             )}
             {msg}
           </motion.div>
@@ -283,6 +326,17 @@ function App() {
     <>
       {header}
       <main>
+        {snapshot && (
+          <aside className="sticky top-2 z-10 rounded-2xl bg-rose-950 text-white px-4 py-3 flex items-center justify-between gap-2">
+            <div>
+              <strong>Vista previa</strong>
+              <div className="text-xs">Los cambios no se guardan</div>
+            </div>
+            <button className="text-sm underline" onClick={exit}>
+              Volver a Gestionar
+            </button>
+          </aside>
+        )}
         {!modal && msg}
         {page === "Tickets" ? (
           <section className="intro">
@@ -297,6 +351,16 @@ function App() {
         )}
         {admin && (
           <div className="flex gap-3 flex-wrap mb-6">
+            <button
+              disabled={busy}
+              className="pill"
+              onClick={() => {
+                setPreview(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <Eye size={18} /> Vista previa
+            </button>
             <button className="primary" onClick={() => edit(blank)}>
               <Plus />
               Crear ticket

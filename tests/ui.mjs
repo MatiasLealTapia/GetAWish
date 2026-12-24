@@ -26,6 +26,18 @@ try {
   await click("Canjes");
   await page.getByText(/Entregado/).waitFor();
   await click("Gestionar");
+  const stored = await page.evaluate(() => localStorage.getItem("wish-v1"));
+  await click("Vista previa");
+  assert.equal(await page.getByText("Crear ticket").count(), 0);
+  await page.getByText("Noche de cine").click();
+  await click("Confirmar canje");
+  await click("Ver mis canjes");
+  await page.getByText("Noche de cine").waitFor();
+  await click("Volver a Gestionar");
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("wish-v1")),
+    stored,
+  );
   await click("Crear ticket");
   await page.getByLabel("Título").fill("Paseo");
   await page.getByLabel("Descripción").fill("Vamos al parque");
