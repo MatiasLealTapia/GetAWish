@@ -1,3 +1,5 @@
+import { Editor, Links } from "./WhatsApp";
+import { guestToken } from "./guest";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig, motion } from "motion/react";
@@ -19,6 +21,7 @@ import {
   LogOut,
   RefreshCw,
   Check,
+  MessageCircle,
   Eye,
   Star,
 } from "lucide-react";
@@ -116,8 +119,7 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
         location.replace("/admin");
         return;
       }
-      const signed =
-        !!session || (!login && !!localStorage.getItem("wish-session"));
+      const signed = !!session || (!login && !!guestToken());
       setReady(true);
       A(signed);
       if (signed) O(true);
@@ -169,14 +171,13 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
           <button
             title="Salir"
             onClick={async () => {
-              const token = login ? null : localStorage.getItem("wish-session");
+              const token = login ? null : guestToken();
               if (token) {
                 await db?.rpc("guest_wish", {
                   token,
                   op: "logout",
                   payload: {},
                 });
-                localStorage.removeItem("wish-session");
               } else await db?.auth.signOut();
               location.reload();
             }}
@@ -365,6 +366,10 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
               <Plus />
               Crear ticket
             </button>
+            <button className="pill" onClick={() => M("reminders")}>
+              <MessageCircle size={18} />
+              WhatsApp
+            </button>
             <button className="pill" onClick={() => M("letter")}>
               <Mail /> Dedicatoria
             </button>
@@ -488,6 +493,13 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
                 {c.date && <p>Fecha propuesta · {date(c.date)}</p>}
                 <p>{c.body}</p>
                 <p>{c.note}</p>
+                {!book.admin && (
+                  <Links
+                    settings={book.reminders}
+                    claim={c}
+                    preview={!!snapshot}
+                  />
+                )}
                 {admin && c.status !== "Entregado" && (
                   <button
                     className="pill mt-3"
@@ -637,6 +649,13 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
                 Guardar ticket
               </button>
             </form>
+          )}
+          {modal === "reminders" && admin && (
+            <Editor
+              book={book}
+              busy={busy}
+              save={(v) => run("reminders", v, close)}
+            />
           )}
           {modal === "letter" && (
             <form

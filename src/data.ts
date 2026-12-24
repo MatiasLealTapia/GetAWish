@@ -1,7 +1,14 @@
+import { guestToken } from "./guest";
+import type { Reminders } from "./WhatsApp";
 import { createClient } from "@supabase/supabase-js";
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } =
   import.meta.env;
-export const db = url && key ? createClient(url, key) : null;
+export const db =
+  url && key
+    ? createClient(url, key, {
+        auth: { persistSession: true, autoRefreshToken: true },
+      })
+    : null;
 export const demo =
   !db &&
   !url &&
@@ -30,6 +37,7 @@ export type Claim = {
   memory: string;
 };
 export type Book = {
+  reminders?: Reminders;
   admin: boolean;
   name: string;
   letter: string;
@@ -96,6 +104,7 @@ export function local(action: string, p: any): Book {
 }
 export function simulate(source: Book, action: string, p: any): Book {
   const b = structuredClone(source);
+  if (action === "reminders") b.reminders = p;
   if (action === "profile") {
     b.name = p.name;
     b.letter = p.letter;
@@ -132,16 +141,12 @@ export function simulate(source: Book, action: string, p: any): Book {
 export async function request(action = "read", p: any = {}): Promise<Book> {
   if (demo) return local(action, p);
   if (!db) throw Error("Falta configurar Supabase.");
-  const token =
-    location.pathname === "/admin"
-      ? null
-      : localStorage.getItem("wish-session");
+  const token = location.pathname === "/admin" ? null : guestToken();
   const payload = { op: action, payload: p };
   const { error, data } = token
     ? await db.rpc("guest_wish", { token, ...payload })
     : await db.rpc("wish", payload);
   if (data?.error === "expired") {
-    localStorage.removeItem("wish-session");
     location.reload();
     throw Error("Sesión vencida");
   }

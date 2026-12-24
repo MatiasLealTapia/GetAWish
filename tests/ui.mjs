@@ -26,13 +26,26 @@ try {
   await click("Canjes");
   await page.getByText(/Entregado/).waitFor();
   await click("Gestionar");
+  await click("WhatsApp");
+  await page.locator("input[type=tel]").fill("+56 9 0000 0000");
+  await page.getByLabel("Título del botón").fill("¿Vamos?");
+  await page
+    .getByLabel("Mensaje de WhatsApp")
+    .fill("Amor 💕 {regalo} · {fecha}");
+  await click("Añadir botón");
+  await page.getByLabel("Título del botón").last().fill("Otro");
+  await page.getByLabel("Mensaje de WhatsApp").last().fill("Te quiero");
+  await click("Guardar recordatorios");
   const stored = await page.evaluate(() => localStorage.getItem("wish-v1"));
   await click("Vista previa");
   assert.equal(await page.getByText("Crear ticket").count(), 0);
-  await page.getByText("Noche de cine").click();
+  await page.getByText("Noche de cine", { exact: true }).click();
   await click("Confirmar canje");
   await click("Ver mis canjes");
-  await page.getByText("Noche de cine").waitFor();
+  await page.getByText("Noche de cine", { exact: true }).waitFor();
+  await page.getByText("¿Vamos?").click();
+  await page.getByText("Amor 💕 Noche de cine · fecha por acordar").waitFor();
+  assert.equal(await page.locator('a[href*="wa.me"]').count(), 0);
   await click("Volver a Gestionar");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("wish-v1")),

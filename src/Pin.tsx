@@ -1,3 +1,4 @@
+import { unlock } from "./guest";
 import { useState } from "react";
 import { db } from "./data";
 import { Delete } from "lucide-react";
@@ -56,7 +57,7 @@ export function Pin({
               set("");
               return;
             }
-            localStorage.setItem("wish-session", data.token);
+            unlock(data.token);
           }
           done(edit ? code : "");
         } catch {

@@ -19,6 +19,12 @@ await db.exec(
 await db.exec(
   readFileSync("supabase/migrations/20261224170114_gift_pin.sql", "utf8"),
 );
+await db.exec(
+  readFileSync(
+    "supabase/migrations/20261224184220_reminders_guest_hour.sql",
+    "utf8",
+  ),
+);
 await db.exec("set role authenticated");
 assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
@@ -74,6 +80,16 @@ const guest = async (token, op = "read", payload = {}) =>
 await assert.rejects(pin("012345"), /denegado/);
 await call(1, "read");
 await assert.rejects(pin("123"), /seis/);
+const settings = {
+  phone: "56900000000",
+  buttons: [{ label: "Recordar", text: "Hola {regalo}", ticket: "" }],
+};
+await assert.rejects(call(2, "reminders", settings), /denegado/);
+await assert.rejects(
+  call(1, "reminders", { ...settings, phone: "wrong" }),
+  /número/,
+);
+assert.deepEqual((await call(1, "reminders", settings)).reminders, settings);
 await pin("012345");
 await db.exec("reset role; set role anon");
 for (let i = 0; i < 5; i++)
@@ -84,6 +100,8 @@ await db.exec(
 );
 const { token } = await open("012345");
 assert.ok(token);
+assert.deepEqual((await guest(token)).reminders, settings);
+await assert.rejects(guest(token, "reminders", settings), /denegado/);
 assert.equal((await guest(token)).admin, false);
 await assert.rejects(guest(token, "save", t), /denegado/);
 const ticket = (await guest(token)).tickets[1];
@@ -98,5 +116,18 @@ const next = await open("111222");
 assert.ok(next.token);
 await guest(next.token, "logout");
 assert.equal((await guest(next.token)).error, "expired");
+const timed = await open("111222");
+await db.exec("reset role");
+assert.ok(
+  (
+    await db.query(
+      "select expires_at between now()+interval '59 minutes' and now()+interval '1 hour' as valid from wish_private.access",
+    )
+  ).rows[0].valid,
+);
+await db.exec(
+  "update wish_private.access set expires_at=now()-interval '1 second'",
+);
+assert.equal((await guest(timed.token)).error, "expired");
 await db.close();
 console.log("PIN OK");
