@@ -1,0 +1,132 @@
+import { createClient } from "@supabase/supabase-js";
+const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } =
+  import.meta.env;
+export const db = url && key ? createClient(url, key) : null;
+export const demo =
+  !db &&
+  !url &&
+  !key &&
+  (import.meta.env.DEV ||
+    ["localhost", "127.0.0.1"].includes(location.hostname));
+export type Ticket = {
+  id: string;
+  title: string;
+  body: string;
+  category: string;
+  limit: number;
+  unlock: string;
+  secret: boolean;
+  active: boolean;
+};
+export type Claim = {
+  body: string;
+  idTicket: string;
+  id: string;
+  title: string;
+  date: string;
+  note: string;
+  status: string;
+  created: string;
+  memory: string;
+};
+export type Book = {
+  admin: boolean;
+  name: string;
+  letter: string;
+  tickets: Ticket[];
+  claims: Claim[];
+};
+export const initial: Book = {
+  admin: true,
+  name: "Para ti",
+  letter:
+    "Quería regalarte algo que pudiéramos vivir juntos. Elige un plan cuando quieras y yo me encargo del resto.",
+  claims: [],
+  tickets: [
+    [
+      "Noche de cine",
+      "Elige la película. Yo preparo las palomitas y traigo tu dulce favorito.",
+      "Cine",
+    ],
+    [
+      "Cena para dos",
+      "Una mesa para dos en tu restaurante favorito. Esta vez invito yo.",
+      "Comida",
+    ],
+    [
+      "Escapada al mar",
+      "Un día de paseo, fotos y atardecer junto al mar.",
+      "Paseos",
+    ],
+    ["Café y algo dulce", "Una tarde sin apuro con café y pastel.", "Comida"],
+    ["Pícnic al atardecer", "Manta, fruta y una tarde en el parque.", "Paseos"],
+    [
+      "Un deseo libre",
+      "Pide un plan que te haga ilusión y lo organizamos juntos.",
+      "Especial",
+    ],
+  ].map(([title, body, category], i) => ({
+    id: String(i + 1),
+    title,
+    body,
+    category,
+    secret: i === 4,
+    active: true,
+    unlock: "",
+    limit: i === 3 ? 0 : i === 0 ? 2 : 1,
+  })),
+};
+export function today() {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Santiago",
+  }).format(new Date());
+}
+export function remaining(b: Book, t: Ticket) {
+  return t.limit
+    ? t.limit - b.claims.filter((c) => c.idTicket === t.id).length
+    : Infinity;
+}
+export function local(action: string, p: any): Book {
+  const b: Book = JSON.parse(
+    localStorage.getItem("wish-v1") || JSON.stringify(initial),
+  );
+  if (action === "profile") {
+    b.name = p.name;
+    b.letter = p.letter;
+  }
+  if (action === "save") {
+    b.tickets = [p, ...b.tickets.filter((t) => t.id !== p.id)];
+  }
+  if (action === "redeem") {
+    const t = b.tickets.find((t) => t.id === p.id);
+    if (
+      !t?.active ||
+      remaining(b, t) <= 0 ||
+      t.unlock > today() ||
+      (p.date && p.date < today())
+    )
+      throw Error("Revisa la fecha y la disponibilidad.");
+    b.claims.unshift({
+      ...p,
+      id: crypto.randomUUID(),
+      idTicket: t.id,
+      body: t.body,
+      title: t.title,
+      created: today(),
+      status: "Pendiente",
+      memory: "",
+    });
+  }
+  const c = b.claims.find((c) => c.id === p.id);
+  if (c && action === "status") c.status = p.status;
+  if (c && action === "memory") c.memory = p.memory;
+  localStorage.setItem("wish-v1", JSON.stringify(b));
+  return b;
+}
+export async function request(action = "read", p: any = {}): Promise<Book> {
+  if (demo) return local(action, p);
+  if (!db) throw Error("Falta configurar Supabase.");
+  const { error, data } = await db.rpc("wish", { op: action, payload: p });
+  if (error) throw Error(error.message);
+  return data;
+}
