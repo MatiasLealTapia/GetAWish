@@ -21,7 +21,7 @@ import {
   Check,
   Star,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { GiftQR } from "./GiftQR";
 import {
   db,
   demo,
@@ -67,7 +67,7 @@ function Sheet({
 import { Pin } from "./Pin";
 function App() {
   const [login, setLogin] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState("");
   const [book, B] = useState<Book>(),
     [page, P] = useState("Tickets"),
     [cat, C] = useState("Todas"),
@@ -100,6 +100,7 @@ function App() {
     }
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((_, session) => {
+      if (!session) setSaved("");
       A(!!session || !!localStorage.getItem("wish-session"));
       if (!session && !localStorage.getItem("wish-session")) B(undefined);
     });
@@ -307,7 +308,6 @@ function App() {
               <button
                 className="pill"
                 onClick={() => {
-                  setSaved(false);
                   M("pin");
                 }}
               >
@@ -316,7 +316,7 @@ function App() {
             )}
             {saved && <span role="status">PIN guardado</span>}
             <button className="pill" onClick={() => M("qr")}>
-              QR
+              Generar QR
             </button>
           </div>
         )}
@@ -612,37 +612,14 @@ function App() {
           {modal === "pin" && (
             <Pin
               edit
-              done={() => {
-                close();
-                setSaved(true);
+              done={(code) => {
+                M("qr");
+                setSaved(code);
               }}
             />
           )}
-          {modal === "qr" && (
-            <>
-              <h2>Acceso a GetAWish</h2>
-              {demo || location.hostname === "localhost" ? (
-                <p>
-                  El QR estará disponible al publicar con Supabase. La demo solo
-                  guarda cambios en este navegador.
-                </p>
-              ) : (
-                <>
-                  <QRCodeSVG
-                    className="my-5 mx-auto"
-                    size={220}
-                    marginSize={4}
-                    value={location.origin}
-                  />
-                  <p>
-                    El QR abre la aplicación. El PIN se comparte por separado.
-                  </p>
-                  <button className="primary" onClick={() => window.print()}>
-                    Imprimir QR
-                  </button>
-                </>
-              )}
-            </>
+          {modal === "qr" && admin && (
+            <GiftQR pin={saved} change={() => M("pin")} />
           )}
           {modal === "redeem" && (
             <form

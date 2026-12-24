@@ -7,7 +7,7 @@ export function Pin({
   done,
 }: {
   edit?: boolean;
-  done: () => void;
+  done: (pin: string) => void;
 }) {
   const [code, set] = useState(""),
     [repeat, confirm] = useState(""),
@@ -58,7 +58,7 @@ export function Pin({
             }
             localStorage.setItem("wish-session", data.token);
           }
-          done();
+          done(edit ? code : "");
         } catch {
           say("No se pudo conectar. Intenta nuevamente.");
         } finally {

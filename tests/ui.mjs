@@ -31,6 +31,13 @@ try {
   await page.getByLabel("Descripción").fill("Vamos al parque");
   await click("Guardar ticket");
   await page.getByText("Paseo", { exact: true }).waitFor();
+  await click("Generar QR");
+  const result = page.waitForEvent("download");
+  await click("Descargar PNG");
+  const file = await result;
+  assert.equal(file.suggestedFilename(), "GetAWish-QR.png");
+  await file.saveAs("dist/test-qr.png");
+  assert.equal(await page.locator("canvas").evaluate((el) => el.width), 1200);
   console.log("UI OK");
 } finally {
   await browser.close();
