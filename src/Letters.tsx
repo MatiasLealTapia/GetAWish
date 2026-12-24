@@ -1,0 +1,237 @@
+import { useEffect, useRef, useState } from "react";
+import { PenLine, ImagePlus, ChevronRight } from "lucide-react";
+import { db, demo, type Letter } from "./data";
+import { guestToken } from "./guest";
+import { Picker, SymbolIcon } from "./Design";
+async function compress(file: File) {
+  if (!file.type.startsWith("image/") || file.size > 25 * 1024 * 1024)
+    throw Error("Elige una imagen de hasta 25 MB.");
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    for (const side of [1440, 1080, 800, 600]) {
+      const scale = Math.min(1, side / Math.max(image.width, image.height));
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const src = canvas.toDataURL("image/jpeg", 0.83);
+      if (src.length <= 800000) return src;
+    }
+    throw Error("Prueba con otra foto.");
+  } finally {
+    image.close();
+  }
+}
+const date = (iso: string) =>
+  new Date(iso).toLocaleDateString("es-CL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Santiago",
+  });
+export function Letters({
+  letters,
+  admin,
+  open,
+  compose,
+}: {
+  letters: Letter[];
+  admin: boolean;
+  open: (v: Letter) => void;
+  compose: () => void;
+}) {
+  return (
+    <section className="space-y-4">
+      {admin && (
+        <button className="primary" onClick={compose}>
+          <PenLine size={19} />
+          Escribir carta
+        </button>
+      )}
+      {!letters.length && (
+        <p>
+          Aquí aparecerán las cartas{" "}
+          {admin ? "que envíes" : "que lleguen para ti"}.
+        </p>
+      )}
+      {letters.map((l) => (
+        <button key={l.id} className="mailrow" onClick={() => open(l)}>
+          <span className="stamp">
+            <SymbolIcon icon={l.icon} size={32} />
+          </span>
+          <div className="flex-1">
+            <small>{date(l.created)}</small>
+            <h2>{l.title}</h2>
+            {l.hasPhoto && <span className="text-sm">Con foto</span>}
+          </div>
+          <ChevronRight />
+        </button>
+      ))}
+    </section>
+  );
+}
+export function Compose({
+  busy,
+  send,
+}: {
+  busy: boolean;
+  send: (v: Letter) => void;
+}) {
+  const [icon, I] = useState("💌"),
+    [photo, F] = useState(""),
+    [loading, L] = useState(false),
+    [error, E] = useState(""),
+    [review, R] = useState(false);
+  const [title, T] = useState(""),
+    [body, B] = useState("");
+  const id = useRef(crypto.randomUUID());
+  const letter = {
+    id: id.current,
+    title: title.trim(),
+    body: body.trim(),
+    icon,
+    photo,
+    hasPhoto: !!photo,
+    created: new Date().toISOString(),
+  };
+  if (review)
+    return (
+      <>
+        <ReadLetter letter={letter} />
+        <p className="mt-4">
+          Al enviar, la carta quedará disponible en el buzón de GetAWish.
+        </p>
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() => send(letter)}
+        >
+          Enviar carta
+        </button>
+        <button className="mt-3" disabled={busy} onClick={() => R(false)}>
+          Seguir editando
+        </button>
+      </>
+    );
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        R(true);
+      }}
+    >
+      <h2>Escribir carta</h2>
+      <label>
+        Título de la carta
+        <input
+          required
+          maxLength={100}
+          placeholder="Ábreme cuando…"
+          value={title}
+          onChange={(e) => T(e.target.value)}
+        />
+      </label>
+      <Picker icon={icon} set={I} />
+      <label>
+        Tu carta
+        <textarea
+          rows={7}
+          required
+          maxLength={10000}
+          value={body}
+          onChange={(e) => B(e.target.value)}
+          placeholder="Mi vida, hoy quería decirte…"
+        />
+      </label>
+      <label className="pill cursor-pointer">
+        <ImagePlus size={18} />
+        {loading
+          ? "Preparando foto…"
+          : photo
+            ? "Cambiar foto"
+            : "Añadir foto (opcional)"}
+        <input
+          className="sr-only"
+          type="file"
+          accept="image/*"
+          disabled={loading}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            e.target.value = "";
+            L(true);
+            E("");
+            try {
+              F(await compress(file));
+            } catch {
+              E(
+                "No se pudo preparar la imagen. Prueba con un JPG o PNG de hasta 25 MB.",
+              );
+            } finally {
+              L(false);
+            }
+          }}
+        />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      {photo && (
+        <>
+          <img className="rounded-xl max-h-48" src={photo} alt="Foto adjunta" />
+          <button type="button" onClick={() => F("")}>
+            Quitar foto
+          </button>
+        </>
+      )}
+      <button
+        disabled={loading || !letter.title || !letter.body}
+        className="primary"
+      >
+        Revisar carta
+      </button>
+    </form>
+  );
+}
+export function ReadLetter({ letter: l }: { letter: Letter }) {
+  const [src, S] = useState(l.photo),
+    [failed, E] = useState(false);
+  useEffect(() => {
+    if (!l.hasPhoto || l.photo || demo || !db) return;
+    let live = true;
+    db.rpc("letter_photo", { letter_id: l.id, token: guestToken() }).then(
+      ({ data, error }) => {
+        if (live) {
+          if (error || !data) E(true);
+          else S(data);
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [l]);
+  return (
+    <section className="paper">
+      <SymbolIcon icon={l.icon} size={38} />
+      <small>{date(l.created)}</small>
+      <h2>{l.title}</h2>
+      <p>{l.body}</p>
+      {l.hasPhoto &&
+        (src ? (
+          <img
+            src={src}
+            alt="Foto de la carta"
+            className="mt-5 rounded-xl w-full"
+          />
+        ) : (
+          <p>
+            {failed
+              ? "No se pudo cargar la foto. Vuelve a abrir la carta."
+              : "Cargando foto…"}
+          </p>
+        ))}
+    </section>
+  );
+}

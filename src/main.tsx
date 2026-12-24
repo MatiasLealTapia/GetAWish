@@ -1,3 +1,6 @@
+import { Categories, SymbolIcon, TicketStyle, tone } from "./Design";
+import { Letters, ReadLetter, Compose } from "./Letters";
+import type { Letter } from "./data";
 import { Editor, Links } from "./WhatsApp";
 import { guestToken } from "./guest";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -6,10 +9,6 @@ import { MotionConfig, motion } from "motion/react";
 import {
   Heart,
   Ticket as Pass,
-  Popcorn,
-  Utensils,
-  Coffee,
-  Sunset,
   Gift,
   Lock,
   ArrowRight,
@@ -23,7 +22,6 @@ import {
   Check,
   MessageCircle,
   Eye,
-  Star,
 } from "lucide-react";
 import { GiftQR } from "./GiftQR";
 import {
@@ -37,7 +35,7 @@ import {
   type Book,
 } from "./data";
 import "./style.css";
-const categories = ["Todas", "Cine", "Comida", "Paseos", "Especial"];
+
 const blank: Ticket = {
   id: "",
   title: "",
@@ -72,6 +70,8 @@ function Sheet({
 import { Pin } from "./Pin";
 const login = location.pathname === "/admin";
 function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
+  const [letter, selectLetter] = useState<Letter>();
+  const [ticketTitle, Title] = useState("");
   const [preview, setPreview] = useState(false);
   const [ready, setReady] = useState(demo || !db || !!snapshot);
 
@@ -201,7 +201,11 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
           ...book,
           admin: false,
           tickets: book.tickets
-            .filter((t) => t.active)
+            .filter(
+              (t) =>
+                t.active &&
+                book.categories.some((c) => c.active && c.name === t.category),
+            )
             .map((t) =>
               t.secret || t.unlock > today()
                 ? { ...t, category: "Especial" }
@@ -311,16 +315,29 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
       </>
     );
   const admin = page === "Gestionar" && book.admin;
+  const active = book.categories.filter((c) => c.active);
+  const categories = ["Todas", ...active.map((c) => c.name)];
+  if (
+    !categories.includes("Especial") &&
+    book.tickets.some((t) => t.secret || t.unlock > today())
+  )
+    categories.push("Especial");
   const list = book.tickets.filter(
-    (t) => admin || (t.active && (cat === "Todas" || cat === t.category)),
+    (t) =>
+      admin ||
+      (t.active &&
+        (!book.admin || active.some((c) => c.name === t.category)) &&
+        (cat === "Todas" || cat === t.category)),
   );
   const edit = (t: Ticket) => {
+    Title(t.title);
     S(t);
     M("edit");
   };
   const nav = [
     ["Tickets", Pass],
     ["Canjes", CalendarHeart],
+    ["Cartas", Mail],
     ...(book.admin ? [["Gestionar", SlidersHorizontal] as const] : []),
   ] as const;
   return (
@@ -350,6 +367,17 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
         ) : (
           <h1 className="my-8">{page}</h1>
         )}
+        {page === "Cartas" && (
+          <Letters
+            admin={book.admin}
+            letters={book.letters}
+            open={(l) => {
+              selectLetter(l);
+              M("readLetter");
+            }}
+            compose={() => M("compose")}
+          />
+        )}
         {admin && (
           <div className="flex gap-3 flex-wrap mb-6">
             <button
@@ -362,7 +390,14 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
             >
               <Eye size={18} /> Vista previa
             </button>
-            <button className="primary" onClick={() => edit(blank)}>
+            <button className="pill" onClick={() => M("categories")}>
+              Categorías
+            </button>
+            <button
+              disabled={!book.categories.length}
+              className="primary"
+              onClick={() => edit(blank)}
+            >
               <Plus />
               Crear ticket
             </button>
@@ -402,29 +437,23 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
             ))}
           </div>
         )}
-        {page !== "Canjes" && (
+        {(admin || page === "Tickets") && (
           <section className="grid gap-5 md:grid-cols-2">
             {list.map((t, i) => {
               const left = remaining(book, t),
                 locked = t.unlock > today(),
                 hidden = !admin && (locked || t.secret);
-              const Icon = hidden
-                ? locked
-                  ? Lock
-                  : Gift
-                : t.category === "Paseos"
-                  ? Sunset
-                  : t.category === "Cine"
-                    ? Popcorn
-                    : t.category === "Comida"
-                      ? t.title.includes("Café")
-                        ? Coffee
-                        : Utensils
-                      : Star;
+              const category = book.categories.find(
+                (c) => c.name === t.category,
+              );
+              const color = hidden
+                ? "#F8E7BA"
+                : t.color || category?.color || "#FFDFDA";
               return (
                 <motion.button
                   key={t.id}
-                  className={"ticket tone" + (i % 4)}
+                  className="ticket"
+                  style={tone(color)}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   whileTap={{ scale: 0.98 }}
@@ -437,7 +466,18 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
                 >
                   <div className="row">
                     <div className="stamp">
-                      <Icon strokeWidth={1.45} size={39} />
+                      {hidden ? (
+                        locked ? (
+                          <Lock />
+                        ) : (
+                          <Gift />
+                        )
+                      ) : (
+                        <SymbolIcon
+                          icon={t.icon || category?.icon || "Estrella"}
+                          size={36}
+                        />
+                      )}
                     </div>
                     <div>
                       <small>
@@ -480,7 +520,7 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
             {!list.length && <p>Aún no hay tickets aquí.</p>}
           </section>
         )}
-        {page !== "Tickets" && (
+        {(admin || page === "Canjes") && (
           <section className="my-8 space-y-4">
             {admin && <h2>Canjes recibidos</h2>}
             {!book.claims.length && <p>Aún no hay canjes.</p>}
@@ -564,6 +604,19 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
       </nav>
       {modal && (
         <Sheet close={close}>
+          {modal === "categories" && admin && (
+            <Categories
+              book={book}
+              busy={busy}
+              save={(categories) =>
+                run("categories", { categories, previous: book.categories })
+              }
+            />
+          )}
+          {modal === "compose" && book.admin && (
+            <Compose busy={busy} send={(v) => run("send_letter", v, close)} />
+          )}
+          {modal === "readLetter" && letter && <ReadLetter letter={letter} />}
           {modal === "edit" && (
             <form
               onSubmit={(e) => {
@@ -590,7 +643,8 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
                   required
                   pattern=".*\S.*"
                   maxLength={65}
-                  defaultValue={selected.title}
+                  value={ticketTitle}
+                  onChange={(e) => Title(e.target.value)}
                 />
               </label>
               <label>
@@ -602,14 +656,11 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
                   defaultValue={selected.body}
                 />
               </label>
-              <label>
-                Categoría
-                <select name="category" defaultValue={selected.category}>
-                  {categories.slice(1).map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
+              <TicketStyle
+                categories={book.categories}
+                ticket={selected}
+                title={ticketTitle}
+              />
               <label>
                 Usos totales (0 para ilimitados)
                 <input

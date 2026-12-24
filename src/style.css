@@ -343,3 +343,99 @@ dialog .primary,
     padding: 10px 8px;
   }
 }
+.design {
+  margin: 12px 0;
+}
+.design summary,
+.mailrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.design summary {
+  padding: 12px;
+  background: #f8ebe0;
+  border-radius: 12px;
+}
+.icons,
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.icons {
+  max-height: 210px;
+  overflow: auto;
+}
+.icons button,
+.swatches button,
+.swatches input[type="color"] {
+  display: grid;
+  place-items: center;
+  border: 1px solid #602a3525;
+  border-radius: 12px;
+  height: 42px;
+  margin: 0;
+  padding: 2px;
+}
+.icons button[aria-pressed="true"],
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+.ticket .stamp {
+  background: color-mix(in srgb, var(--tone), transparent 10%);
+}
+.mailrow {
+  width: 100%;
+  text-align: left;
+  padding: 22px 16px;
+  gap: 20px;
+  border-radius: 18px;
+  background: linear-gradient(115deg, #ffe5dc, #fff4ed);
+  border: 1px solid #edd3c4;
+}
+.mailrow .stamp {
+  color: var(--red);
+  width: 55px;
+  height: 62px;
+}
+.mailrow h2 {
+  font-size: 24px;
+}
+.paper {
+  padding: 10px 0;
+}
+.paper small {
+  display: block;
+  margin-top: 12px;
+}
+.paper p {
+  white-space: pre-wrap;
+  font:
+    19px/1.7 Georgia,
+    serif;
+  color: var(--ink);
+}
+label.pill input[type="file"] {
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+nav button {
+  min-width: 0;
+}
+dialog .ticket .row {
+  padding: 14px;
+}
+dialog .ticket h2 {
+  font-size: 22px;
+}
+dialog .ticket .stamp {
+  width: 50px;
+  height: 56px;
+}

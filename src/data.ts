@@ -15,7 +15,25 @@ export const demo =
   !key &&
   (import.meta.env.DEV ||
     ["localhost", "127.0.0.1"].includes(location.hostname));
+export type Category = {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  active: boolean;
+};
+export type Letter = {
+  id: string;
+  title: string;
+  body: string;
+  icon: string;
+  created: string;
+  hasPhoto: boolean;
+  photo?: string;
+};
 export type Ticket = {
+  icon?: string;
+  color?: string;
   id: string;
   title: string;
   body: string;
@@ -37,6 +55,8 @@ export type Claim = {
   memory: string;
 };
 export type Book = {
+  categories: Category[];
+  letters: Letter[];
   reminders?: Reminders;
   admin: boolean;
   name: string;
@@ -45,6 +65,14 @@ export type Book = {
   claims: Claim[];
 };
 export const initial: Book = {
+  categories: ["Cine", "Comida", "Paseos", "Especial"].map((name, i) => ({
+    name,
+    id: name,
+    active: true,
+    icon: i === 3 ? "Estrella" : name,
+    color: ["#FFDFDA", "#F8E7BA", "#D6E9E1", "#E8DFF6"][i],
+  })),
+  letters: [],
   admin: true,
   name: "Para ti",
   letter:
@@ -98,12 +126,24 @@ export function local(action: string, p: any): Book {
   const b: Book = JSON.parse(
     localStorage.getItem("wish-v1") || JSON.stringify(initial),
   );
+  b.categories ??= initial.categories;
+  b.letters ??= [];
   const result = simulate(b, action, p);
   localStorage.setItem("wish-v1", JSON.stringify(result));
   return result;
 }
 export function simulate(source: Book, action: string, p: any): Book {
   const b = structuredClone(source);
+  if (action === "categories") {
+    for (const t of b.tickets) {
+      const old = b.categories.find((c) => c.name === t.category);
+      const next = p.categories.find((c: Category) => c.id === old?.id);
+      if (!next) throw Error("Solo puedes eliminar categorías sin tickets");
+      t.category = next.name;
+    }
+    b.categories = p.categories;
+  }
+  if (action === "send_letter") b.letters.unshift(p);
   if (action === "reminders") b.reminders = p;
   if (action === "profile") {
     b.name = p.name;

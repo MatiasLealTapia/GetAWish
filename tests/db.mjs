@@ -25,6 +25,12 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  readFileSync(
+    "supabase/migrations/20261224185446_categories_letters.sql",
+    "utf8",
+  ),
+);
 await db.exec("set role authenticated");
 assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
@@ -129,5 +135,41 @@ await db.exec(
   "update wish_private.access set expires_at=now()-interval '1 second'",
 );
 assert.equal((await guest(timed.token)).error, "expired");
+await db.exec("set role authenticated");
+const previous = (await call(1, "read")).categories;
+const change = (categories) => call(1, "categories", { categories, previous });
+await assert.rejects(
+  change(previous.filter((k) => k.name !== "Comida")),
+  /sin tickets/,
+);
+const moved = previous.map((k) =>
+  k.name === "Comida" ? { ...k, name: "Antojos", active: false } : k,
+);
+const changed = await change(moved);
+assert.ok(changed.tickets.some((t) => t.category === "Antojos"));
+assert.ok(
+  !(await call(2, "read")).tickets.some((t) => t.category === "Antojos"),
+);
+const letter = {
+  id: id(8),
+  title: "Hola",
+  body: "Mi vida",
+  icon: "💕",
+  photo: "data:image/jpeg;base64,/9j/AA==",
+};
+await assert.rejects(call(2, "send_letter", letter), /permitida/);
+assert.equal((await call(1, "send_letter", letter)).letters[0].hasPhoto, true);
+await call(2, "read");
+const access = await open("111222");
+await db.exec(
+  "reset role; set role anon;set app.actor='00000000-0000-4000-8000-000000000003'",
+);
+assert.equal((await guest(access.token)).letters[0].title, "Hola");
+await assert.rejects(guest(access.token, "send_letter", letter), /denegado/);
+const photo = (token) =>
+  db.query("select public.letter_photo($1,$2) as photo", [letter.id, token]);
+assert.equal((await photo(access.token)).rows[0].photo, letter.photo);
+await assert.rejects(photo("invalid"), /denegado/);
+console.log("Categories & letters OK");
 await db.close();
 console.log("PIN OK");

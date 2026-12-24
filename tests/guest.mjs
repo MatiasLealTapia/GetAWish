@@ -8,6 +8,8 @@ try {
     admin: false,
     name: "Test",
     letter: "",
+    categories: [],
+    letters: [],
     tickets: [],
     claims: [
       {

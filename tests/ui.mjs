@@ -63,6 +63,44 @@ try {
   assert.equal(file.suggestedFilename(), "GetAWish-QR.png");
   await file.saveAs("dist/test-qr.png");
   assert.equal(await page.locator("canvas").evaluate((el) => el.width), 1200);
+  await click("Cerrar");
+  await click("Categorías");
+  assert.ok(
+    await page.getByRole("button", { name: "Eliminar" }).first().isDisabled(),
+  );
+  await click("Crear categoría");
+  await page.getByLabel("Nombre de categoría").fill("Dulces");
+  await click("Guardar categoría");
+  await page.getByText("Dulces", { exact: true }).waitFor();
+  await click("Cerrar");
+  await click("Crear ticket");
+  await page.getByLabel("Título", { exact: true }).fill("Postre");
+  await page.getByLabel("Descripción").fill("Para compartir");
+  await page.locator("[name=category]").selectOption("Dulces");
+  await page.getByText("Elegir icono").click();
+  await click("pastel");
+  await click("Color #D6E9E1");
+  await click("Guardar ticket");
+  await page
+    .locator(".ticket")
+    .filter({ hasText: "Postre" })
+    .getByText("🍰")
+    .waitFor();
+  await click("Cartas");
+  await click("Escribir carta");
+  await page.getByLabel("Título de la carta").fill("Para ti hoy");
+  await page.getByLabel("Tu carta").fill("Una carta de prueba");
+  await page.locator("input[type=file]").setInputFiles("dist/test-qr.png");
+  await page.getByAltText("Foto adjunta").waitFor();
+  await click("Revisar carta");
+  await click("Enviar carta");
+  await page.reload();
+  await click("Gestionar");
+  await click("Vista previa");
+  await click("Cartas");
+  await page.getByText("Para ti hoy").click();
+  await page.getByAltText("Foto de la carta").waitFor();
+  assert.equal(await page.getByText("Escribir carta").count(), 0);
   console.log("UI OK");
 } finally {
   await browser.close();

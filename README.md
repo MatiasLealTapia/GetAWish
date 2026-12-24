@@ -16,4 +16,8 @@ En producción configurar las variables de .env.example en Vercel. Entra por /ad
 
 Las fechas usan America/Santiago. El álbum admite notas compartidas. No guardar credenciales ni información privada en el repositorio.
 
+## Categorías y cartas
 
+En Gestionar → Categorías puedes cambiar el orden, nombre, icono, color y visibilidad. Solo se eliminan categorías vacías, contando también los tickets ocultos. Cada ticket hereda el diseño de su categoría salvo que se personalice por separado.
+
+Cartas → Escribir carta → Revisar carta → Enviar carta publica en el buzón privado. Las fotos se comprimen en el navegador a JPEG antes de enviar y se descargan al abrir una carta con sesión válida. Los mensajes se muestran al actualizar el buzón. La vista previa es de lectura para cartas. No hay notificaciones externas.
