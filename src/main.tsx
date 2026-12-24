@@ -315,6 +315,7 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
       </>
     );
   const admin = page === "Gestionar" && book.admin;
+  const linked = book.claims.filter((c) => c.idTicket === selected.id);
   const active = book.categories.filter((c) => c.active);
   const categories = ["Todas", ...active.map((c) => c.name)];
   if (
@@ -580,6 +581,27 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
                     </button>
                   </form>
                 )}
+                {book.admin && (
+                  <button
+                    type="button"
+                    className="pill mt-4 text-red-800"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "¿Quitar el canje de «" +
+                            c.title +
+                            "» del " +
+                            date(c.created) +
+                            "?\n\nSe borrarán su mensaje y su recuerdo. Si el ticket tiene usos limitados, se recuperará un uso. Esta acción no se puede deshacer.",
+                        )
+                      )
+                        void run("remove_claim", { id: c.id });
+                    }}
+                  >
+                    Quitar canje
+                  </button>
+                )}
               </article>
             ))}
           </section>
@@ -699,6 +721,36 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
               <button disabled={busy} className="primary">
                 Guardar ticket
               </button>
+              {admin && selected.id && (
+                <section className="border-t mt-5 pt-4">
+                  {linked.length > 0 && (
+                    <p>
+                      Para eliminar este ticket, primero quita{" "}
+                      {linked.length === 1
+                        ? "su canje"
+                        : "sus " + linked.length + " canjes"}{" "}
+                      en Canjes, incluidos los entregados.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="pill mt-3 text-red-800"
+                    disabled={busy || linked.length > 0}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "¿Eliminar el ticket «" +
+                            selected.title +
+                            "»?\n\nTambién se quitarán los botones de WhatsApp exclusivos de este ticket. Esta acción no se puede deshacer.",
+                        )
+                      )
+                        void run("delete_ticket", { id: selected.id }, close);
+                    }}
+                  >
+                    Eliminar ticket
+                  </button>
+                </section>
+              )}
             </form>
           )}
           {modal === "reminders" && admin && (

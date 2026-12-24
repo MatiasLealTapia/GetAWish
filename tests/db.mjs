@@ -31,6 +31,12 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  readFileSync(
+    "supabase/migrations/20261224191801_remove_claim_ticket.sql",
+    "utf8",
+  ),
+);
 await db.exec("set role authenticated");
 assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
@@ -69,6 +75,17 @@ assert.equal(
   "Gracias",
 );
 
+await assert.rejects(call(2, "remove_claim", { id: c.id }), /denegado/);
+await assert.rejects(call(2, "delete_ticket", { id: t.id }), /denegado/);
+await assert.rejects(call(1, "delete_ticket", { id: t.id }), /canjes/);
+assert.equal((await call(1, "remove_claim", { id: c.id })).claims.length, 0);
+const restored = (await call(2, "redeem", { id: t.id })).claims[0];
+await assert.rejects(call(1, "delete_ticket", { id: t.id }), /canjes/);
+await call(1, "remove_claim", { id: restored.id });
+const removed = await call(1, "delete_ticket", { id: t.id });
+assert.equal(removed.tickets.length, 6);
+assert.ok(!removed.tickets.some((v) => v.id === t.id));
+await call(1, "save", t);
 console.log("PostgreSQL OK");
 
 const pin = async (code) => db.query("select public.set_gift_pin($1)", [code]);
@@ -83,6 +100,7 @@ const guest = async (token, op = "read", payload = {}) =>
       JSON.stringify(payload),
     ])
   ).rows[0].result;
+await call(2, "read");
 await assert.rejects(pin("012345"), /denegado/);
 await call(1, "read");
 await assert.rejects(pin("123"), /seis/);
@@ -173,3 +191,4 @@ await assert.rejects(photo("invalid"), /denegado/);
 console.log("Categories & letters OK");
 await db.close();
 console.log("PIN OK");
+

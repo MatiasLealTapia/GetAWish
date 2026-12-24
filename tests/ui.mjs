@@ -26,6 +26,21 @@ try {
   await click("Canjes");
   await page.getByText(/Entregado/).waitFor();
   await click("Gestionar");
+  await page.locator(".ticket").filter({ hasText: "Cena para dos" }).click();
+  assert.ok(
+    await page.getByRole("button", { name: "Eliminar ticket" }).isDisabled(),
+  );
+  await click("Cerrar");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await click("Quitar canje");
+  page.once("dialog", (dialog) => dialog.accept());
+  await click("Quitar canje");
+  const dinner = page.locator(".ticket").filter({ hasText: "Cena para dos" });
+  await dinner.getByText("1 uso disponible").waitFor();
+  await dinner.click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await click("Eliminar ticket");
+  await dinner.waitFor({ state: "detached" });
   await click("WhatsApp");
   await page.locator("input[type=tel]").fill("+56 9 0000 0000");
   await page.getByLabel("Título del botón").fill("¿Vamos?");

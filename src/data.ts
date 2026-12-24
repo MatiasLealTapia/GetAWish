@@ -149,6 +149,20 @@ export function simulate(source: Book, action: string, p: any): Book {
     b.name = p.name;
     b.letter = p.letter;
   }
+  if (action === "remove_claim" || action === "delete_ticket") {
+    if (!b.admin) throw Error("Acceso denegado");
+    if (action === "remove_claim") {
+      b.claims = b.claims.filter((c) => c.id !== p.id);
+    } else {
+      if (b.claims.some((c) => c.idTicket === p.id))
+        throw Error("Primero quita todos los canjes de este ticket.");
+      b.tickets = b.tickets.filter((t) => t.id !== p.id);
+      if (b.reminders)
+        b.reminders.buttons = b.reminders.buttons.filter(
+          (v) => v.ticket !== p.id,
+        );
+    }
+  }
   if (action === "save") {
     b.tickets = [p, ...b.tickets.filter((t) => t.id !== p.id)];
   }
