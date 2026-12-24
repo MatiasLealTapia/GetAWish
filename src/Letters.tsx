@@ -3,6 +3,45 @@ import { PenLine, ImagePlus, ChevronRight } from "lucide-react";
 import { db, demo, type Letter } from "./data";
 import { guestToken } from "./guest";
 import { Picker, SymbolIcon } from "./Design";
+import { Heart } from "lucide-react";
+import { motion } from "motion/react";
+export function LetterNotice({
+  letters,
+  open,
+  later,
+}: {
+  letters: Letter[];
+  open: () => void;
+  later: () => void;
+}) {
+  const single = letters.length === 1;
+  return (
+    <section className="text-center pt-6">
+      <motion.div
+        aria-hidden="true"
+        className="envelope"
+        initial={{ y: 14, rotate: -12, opacity: 0 }}
+        animate={{ y: 0, rotate: -5, opacity: 1 }}
+      >
+        <i />
+        <Heart fill="currentColor" />
+      </motion.div>
+      <small>Para ti, mi vida</small>
+      <h2 className="!mx-auto mt-2">
+        {single
+          ? "Una cartita muy especial acaba de llegar a tu buzón"
+          : "Tienes " + letters.length + " cartitas por abrir"}
+      </h2>
+      {single && <p className="my-4">{letters[0].title}</p>}
+      <button className="primary" onClick={open}>
+        {single ? "Abrir ahora" : "Abrir mi buzón"}
+      </button>
+      <button className="mt-3 p-2 underline underline-offset-4" onClick={later}>
+        Leer más tarde
+      </button>
+    </section>
+  );
+}
 async function compress(file: File) {
   if (!file.type.startsWith("image/") || file.size > 25 * 1024 * 1024)
     throw Error("Elige una imagen de hasta 25 MB.");
@@ -43,8 +82,14 @@ export function Letters({
   open: (v: Letter) => void;
   compose: () => void;
 }) {
+  const pending = letters.filter((l) => !l.openedAt).length;
   return (
     <section className="space-y-4">
+      {pending > 0 && (
+        <p>
+          {pending === 1 ? "1 carta sin abrir" : pending + " cartas sin abrir"}
+        </p>
+      )}
       {admin && (
         <button className="primary" onClick={compose}>
           <PenLine size={19} />
@@ -65,6 +110,21 @@ export function Letters({
           <div className="flex-1">
             <small>{date(l.created)}</small>
             <h2>{l.title}</h2>
+            <div className="text-sm font-semibold text-rose-900">
+              {l.openedAt
+                ? admin
+                  ? "Abierta · " +
+                    new Date(l.openedAt).toLocaleString("es-CL", {
+                      timeZone: "America/Santiago",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }) +
+                    " (Chile)"
+                  : "✓ Abierta"
+                : admin
+                  ? "Sin abrir"
+                  : "● Nueva"}
+            </div>
             {l.hasPhoto && <span className="text-sm">Con foto</span>}
           </div>
           <ChevronRight />

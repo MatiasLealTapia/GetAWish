@@ -1,5 +1,5 @@
 import { Categories, SymbolIcon, TicketStyle, tone } from "./Design";
-import { Letters, ReadLetter, Compose } from "./Letters";
+import { Letters, ReadLetter, Compose, LetterNotice } from "./Letters";
 import type { Letter } from "./data";
 import { Editor, Links } from "./WhatsApp";
 import { guestToken } from "./guest";
@@ -71,6 +71,7 @@ import { Pin } from "./Pin";
 const login = location.pathname === "/admin";
 function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
   const [letter, selectLetter] = useState<Letter>();
+  const [deferred, defer] = useState<Set<string>>(new Set());
   const [ticketTitle, Title] = useState("");
   const [preview, setPreview] = useState(false);
   const [ready, setReady] = useState(demo || !db || !!snapshot);
@@ -138,6 +139,57 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
     M("");
     E("");
   };
+  const unread = book?.letters.filter((l) => !l.openedAt) ?? [];
+  const fresh = unread.filter((l) => !deferred.has(l.id));
+  const later = () =>
+    defer((prev) => new Set([...prev, ...fresh.map((l) => l.id)]));
+  const openLetter = (l: Letter) => {
+    if (busy) return;
+    selectLetter(l);
+    M("readLetter");
+    if (!book?.admin && !l.openedAt) void run("open_letter", { id: l.id });
+  };
+  useEffect(() => {
+    if (!book || book.admin || snapshot || demo || busy || modal || !db) return;
+    let stopped = false,
+      checking = false;
+    const check = async () => {
+      if (document.hidden || stopped || checking || !db) return;
+      const token = guestToken();
+      if (!token) return;
+      checking = true;
+      try {
+        const { data, error } = await db.rpc("guest_wish", {
+          token,
+          op: "letter_status",
+          payload: {},
+        });
+        if (stopped || error || !data) return;
+        if (data.error === "expired") {
+          location.reload();
+          return;
+        }
+        if (
+          data.total !== book.letters.length ||
+          data.unread !== unread.length
+        ) {
+          const updated = await request();
+          if (!stopped) B(updated);
+        }
+      } catch {
+        /* Retry on the next tick if offline. */
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(check, 30000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [book, busy, modal, snapshot, unread.length]);
   const msg = error && (
     <p role="alert" className="my-3 text-red-800">
       {error}
@@ -372,10 +424,7 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
           <Letters
             admin={book.admin}
             letters={book.letters}
-            open={(l) => {
-              selectLetter(l);
-              M("readLetter");
-            }}
+            open={openLetter}
             compose={() => M("compose")}
           />
         )}
@@ -619,11 +668,37 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
               void run();
             }}
           >
-            <Icon size={21} />
+            <span className="relative">
+              <Icon size={21} />
+              {name === "Cartas" && !book.admin && unread.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-3 -top-2 min-w-4 px-1 rounded-full bg-rose-700 text-white text-[11px]"
+                >
+                  {unread.length}
+                </span>
+              )}
+            </span>
             {name}
           </button>
         ))}
       </nav>
+      {!book.admin && !modal && !busy && !error && fresh.length > 0 && (
+        <Sheet close={later}>
+          <LetterNotice
+            letters={fresh}
+            later={later}
+            open={() => {
+              later();
+              if (fresh.length === 1) openLetter(fresh[0]);
+              else {
+                P("Cartas");
+                window.scrollTo(0, 0);
+              }
+            }}
+          />
+        </Sheet>
+      )}
       {modal && (
         <Sheet close={close}>
           {modal === "categories" && admin && (

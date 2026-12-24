@@ -23,6 +23,7 @@ export type Category = {
   active: boolean;
 };
 export type Letter = {
+  openedAt?: string | null;
   id: string;
   title: string;
   body: string;
@@ -134,6 +135,10 @@ export function local(action: string, p: any): Book {
 }
 export function simulate(source: Book, action: string, p: any): Book {
   const b = structuredClone(source);
+  if (action === "open_letter" && !b.admin) {
+    const letter = b.letters.find((l) => l.id === p.id);
+    if (letter && !letter.openedAt) letter.openedAt = new Date().toISOString();
+  }
   if (action === "categories") {
     for (const t of b.tickets) {
       const old = b.categories.find((c) => c.name === t.category);

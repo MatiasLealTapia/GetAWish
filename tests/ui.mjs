@@ -112,10 +112,15 @@ try {
   await page.reload();
   await click("Gestionar");
   await click("Vista previa");
+  await click("Leer más tarde");
   await click("Cartas");
   await page.getByText("Para ti hoy").click();
   await page.getByAltText("Foto de la carta").waitFor();
   assert.equal(await page.getByText("Escribir carta").count(), 0);
+  await click("Cerrar");
+  await click("Volver a Gestionar");
+  await click("Cartas");
+  await page.getByText("Sin abrir", { exact: true }).waitFor();
   console.log("UI OK");
 } finally {
   await browser.close();

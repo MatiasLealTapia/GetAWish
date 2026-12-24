@@ -37,6 +37,9 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  readFileSync("supabase/migrations/20261224221412_letter_opening.sql", "utf8"),
+);
 await db.exec("set role authenticated");
 assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
@@ -153,6 +156,7 @@ await db.exec(
   "update wish_private.access set expires_at=now()-interval '1 second'",
 );
 assert.equal((await guest(timed.token)).error, "expired");
+
 await db.exec("set role authenticated");
 const previous = (await call(1, "read")).categories;
 const change = (categories) => call(1, "categories", { categories, previous });
@@ -188,7 +192,28 @@ const photo = (token) =>
   db.query("select public.letter_photo($1,$2) as photo", [letter.id, token]);
 assert.equal((await photo(access.token)).rows[0].photo, letter.photo);
 await assert.rejects(photo("invalid"), /denegado/);
-console.log("Categories & letters OK");
+
+assert.deepEqual(await guest(access.token, "letter_status"), {
+  total: 1,
+  unread: 1,
+});
+assert.equal((await guest("invalid", "open_letter", letter)).error, "expired");
+assert.equal((await guest(access.token)).letters[0].openedAt, null);
+const stamp = (await guest(access.token, "open_letter", { id: letter.id }))
+  .letters[0].openedAt;
+assert.ok(Date.parse(stamp));
+assert.equal(
+  (await guest(access.token, "open_letter", { id: letter.id })).letters[0]
+    .openedAt,
+  stamp,
+);
+assert.deepEqual(await guest(access.token, "letter_status"), {
+  total: 1,
+  unread: 0,
+});
+await db.exec("reset role;set role authenticated");
+await assert.rejects(call(1, "open_letter", letter), /permitida/);
+assert.equal((await call(1, "read")).letters[0].openedAt, stamp);
+console.log("Categories, letters and first opening OK");
 await db.close();
 console.log("PIN OK");
-
