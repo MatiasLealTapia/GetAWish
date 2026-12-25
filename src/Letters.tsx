@@ -255,6 +255,9 @@ export function Compose({
   );
 }
 export function ReadLetter({ letter: l }: { letter: Letter }) {
+  const paper = useRef<HTMLElement>(null);
+  const [exporting, setExporting] = useState("");
+  const [problem, setProblem] = useState(false);
   const [src, S] = useState(l.photo),
     [failed, E] = useState(false);
   useEffect(() => {
@@ -273,7 +276,7 @@ export function ReadLetter({ letter: l }: { letter: Letter }) {
     };
   }, [l]);
   return (
-    <section className="paper">
+    <section className="paper" ref={paper}>
       <SymbolIcon icon={l.icon} size={38} />
       <small>{date(l.created)}</small>
       <h2>{l.title}</h2>
@@ -292,6 +295,43 @@ export function ReadLetter({ letter: l }: { letter: Letter }) {
               : "Cargando foto…"}
           </p>
         ))}
+      <div className="mt-6 border-t border-rose-200 pt-4 print:hidden">
+        <small>Guardar carta</small>
+        <div className="flex gap-2 flex-wrap my-3">
+          {(["PDF", "PNG", "JPG"] as const).map((format) => (
+            <button
+              key={format}
+              type="button"
+              className="pill"
+              disabled={!!exporting || (!!l.hasPhoto && !src)}
+              onClick={async () => {
+                setExporting(format);
+                setProblem(false);
+                try {
+                  const svg = paper.current?.querySelector("svg");
+                  const { downloadLetter } = await import("./exportLetter");
+                  await downloadLetter(l, format, src, svg);
+                } catch {
+                  setProblem(true);
+                } finally {
+                  setExporting("");
+                }
+              }}
+            >
+              {exporting === format ? "Preparando…" : format}
+            </button>
+          ))}
+        </div>
+        <div className="text-sm">
+          PDF de 4 × 6 pulgadas. Si hay varias páginas, las imágenes se
+          descargan juntas en un ZIP.
+        </div>
+        {problem && (
+          <div role="alert">
+            No se pudo preparar la carta. Vuelve a intentarlo.
+          </div>
+        )}
+      </div>
     </section>
   );
 }
