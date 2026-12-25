@@ -43,6 +43,9 @@ await db.exec(
 await db.exec(
   readFileSync("supabase/migrations/20261225021626_ticket_order.sql", "utf8"),
 );
+await db.exec(
+  readFileSync("supabase/migrations/20261225022729_secret_ticket_color.sql", "utf8"),
+);
 await db.exec("set role authenticated");
 assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
@@ -89,6 +92,15 @@ assert.deepEqual(
   order.ids,
 );
 assert.equal(visible[0].body, "");
+const food = (await call(1, "read")).categories.find(k => k.name === t.category);
+assert.equal(visible[0].color, food.color);
+await call(1, "save", { ...t, icon: "Café", color: "#123456" });
+const masked = (await call(2, "read")).tickets[0];
+assert.equal(masked.color, "#123456");
+assert.equal(masked.icon, undefined);
+assert.equal(masked.title, "Regalo secreto");
+assert.equal(masked.category, "Especial");
+assert.equal(masked.body, "");
 const c = (await call(2, "redeem", { id: t.id })).claims[0];
 assert.equal(c.title, "Sushi");
 await assert.rejects(call(2, "redeem", { id: t.id }), /disponibilidad/);

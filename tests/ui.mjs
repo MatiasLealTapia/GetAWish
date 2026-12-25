@@ -24,7 +24,12 @@ try {
   await page.getByLabel("Posición de Cena para dos").selectOption("1");
   await click("Guardar orden");
   await page.locator(".ticket").first().getByText("Cena para dos").waitFor();
+  const ticketColor = (hasText) => page.locator(".ticket").filter({ hasText })
+    .evaluate(el => el.style.getPropertyValue("--tone"));
+  const picnicColor = await ticketColor("Pícnic al atardecer");
+  assert.ok(picnicColor);
   await click("Vista previa");
+  assert.equal(await ticketColor("Regalo secreto"), picnicColor);
   await page.locator(".ticket").first().getByText("Cena para dos").waitFor();
   await click("Volver a Gestionar");
   await click("Confirmar");

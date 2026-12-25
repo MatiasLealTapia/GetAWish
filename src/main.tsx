@@ -261,7 +261,13 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
             )
             .map((t) =>
               t.secret || t.unlock > today()
-                ? { ...t, category: "Especial" }
+                ? {
+                    ...t,
+                    color: t.color || book.categories.find(
+                      (c) => c.name === t.category,
+                    )?.color || "#FFDFDA",
+                    category: "Especial",
+                  }
                 : t,
             ),
         }}
@@ -504,9 +510,7 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
               const category = book.categories.find(
                 (c) => c.name === t.category,
               );
-              const color = hidden
-                ? "#F8E7BA"
-                : t.color || category?.color || "#FFDFDA";
+              const color = t.color || category?.color || "#FFDFDA";
               return (
                 <motion.button
                   key={t.id}
