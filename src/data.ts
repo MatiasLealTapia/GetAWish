@@ -169,7 +169,21 @@ export function simulate(source: Book, action: string, p: any): Book {
     }
   }
   if (action === "save") {
-    b.tickets = [p, ...b.tickets.filter((t) => t.id !== p.id)];
+    const index = b.tickets.findIndex((t) => t.id === p.id);
+    if (index < 0) b.tickets.push(p);
+    else b.tickets[index] = p;
+  }
+  if (action === "order_tickets") {
+    if (!b.admin) throw Error("Acceso denegado");
+    const map = new Map(b.tickets.map((t) => [t.id, t]));
+    if (
+      JSON.stringify([...map.keys()]) !== JSON.stringify(p.previous) ||
+      p.ids.length !== map.size ||
+      new Set(p.ids).size !== map.size ||
+      p.ids.some((id: string) => !map.has(id))
+    )
+      throw Error("Actualiza y vuelve a ordenar.");
+    b.tickets = p.ids.map((id: string) => map.get(id)!);
   }
   if (action === "redeem") {
     const t = b.tickets.find((t) => t.id === p.id);

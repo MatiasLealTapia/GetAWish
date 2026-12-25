@@ -20,6 +20,13 @@ try {
   await click("Confirmar canje");
   await click("Ver mis canjes");
   await click("Gestionar");
+  await click("Ordenar tickets");
+  await page.getByLabel("Posición de Cena para dos").selectOption("1");
+  await click("Guardar orden");
+  await page.locator(".ticket").first().getByText("Cena para dos").waitFor();
+  await click("Vista previa");
+  await page.locator(".ticket").first().getByText("Cena para dos").waitFor();
+  await click("Volver a Gestionar");
   await click("Confirmar");
   await click("Marcar entregado");
   await page.reload();

@@ -40,6 +40,9 @@ await db.exec(
 await db.exec(
   readFileSync("supabase/migrations/20261224221412_letter_opening.sql", "utf8"),
 );
+await db.exec(
+  readFileSync("supabase/migrations/20261225021626_ticket_order.sql", "utf8"),
+);
 await db.exec("set role authenticated");
 assert.equal((await call(2, "read")).tickets.length, 6);
 async function call(actor, op, p = {}) {
@@ -63,7 +66,29 @@ await assert.rejects(call(2, "save", t), /permitida/);
 await call(1, "save", { ...t, unlock: "2099-01-01" });
 await assert.rejects(call(2, "redeem", t), /disponibilidad/);
 await call(1, "save", t);
-assert.equal((await call(2, "read")).tickets[0].body, "");
+const current = (await call(1, "read")).tickets.map((t) => t.id);
+assert.equal(current.at(-1), t.id);
+const order = { previous: current, ids: [t.id, ...current.slice(0, -1)] };
+await assert.rejects(call(2, "order_tickets", order), /permitida/);
+for (const ids of [
+  current.slice(1),
+  [...current.slice(1), t.id],
+  [...current.slice(1), "other"],
+]) {
+  await assert.rejects(
+    call(1, "order_tickets", { previous: current, ids }),
+    /inválido/,
+  );
+}
+await call(1, "order_tickets", order);
+await assert.rejects(call(1, "order_tickets", order), /cambió/);
+await call(1, "save", t);
+const visible = (await call(2, "read")).tickets;
+assert.deepEqual(
+  visible.map((t) => t.id),
+  order.ids,
+);
+assert.equal(visible[0].body, "");
 const c = (await call(2, "redeem", { id: t.id })).claims[0];
 assert.equal(c.title, "Sushi");
 await assert.rejects(call(2, "redeem", { id: t.id }), /disponibilidad/);

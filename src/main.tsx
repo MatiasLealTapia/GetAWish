@@ -68,6 +68,7 @@ function Sheet({
   );
 }
 import { Pin } from "./Pin";
+import { TicketOrder } from "./TicketOrder";
 const login = location.pathname === "/admin";
 function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
   const [letter, selectLetter] = useState<Letter>();
@@ -440,6 +441,13 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
             >
               <Eye size={18} /> Vista previa
             </button>
+            <button
+              className="pill"
+              disabled={busy || book.tickets.length < 2}
+              onClick={() => M("order")}
+            >
+              Ordenar tickets
+            </button>
             <button className="pill" onClick={() => M("categories")}>
               Categorías
             </button>
@@ -701,6 +709,15 @@ function App({ snapshot, exit }: { snapshot?: Book; exit?: () => void } = {}) {
       )}
       {modal && (
         <Sheet close={close}>
+          {modal === "order" && admin && (
+            <TicketOrder
+              tickets={book.tickets}
+              busy={busy}
+              save={(ids, previous) =>
+                run("order_tickets", { ids, previous }, close)
+              }
+            />
+          )}
           {modal === "categories" && admin && (
             <Categories
               book={book}
